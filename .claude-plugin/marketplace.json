@@ -1,0 +1,15 @@
+{
+  "name": "claude-skills-dev",
+  "description": "Developer workflow skills for Claude Code.",
+  "owner": {
+    "name": "royalkitsune"
+  },
+  "plugins": [
+    {
+      "name": "dev",
+      "source": "./plugins/dev",
+      "description": "Developer workflow skills for Claude Code.",
+      "version": "1.0.0"
+    }
+  ]
+}
