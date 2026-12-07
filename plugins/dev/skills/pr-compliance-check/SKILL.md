@@ -9,7 +9,7 @@ Run this before every PR is created or updated, in any repo and any language. Al
 
 ## Failure policy
 
-- **Secrets: hard stop.** No PR until removed. If a secret was already committed (it appears in branch history, not just the working tree), say it must be rotated, because deleting it in a later commit does not remove it from history. Never print the full secret; show file, line and the first 4 characters.
+- **Secrets: blocking until the user decides.** Report every finding, whether or not it looks live, real, or test-only. Do not judge or filter findings yourself. For each one, the user decides: remove it, rotate it, or keep it (with their reason). No PR until every finding has a decision. If a finding is already committed (it appears in branch history, not just the working tree), say that deleting it in a later commit does not remove it from history, so rotating it is the safe choice. Never print the full secret; show file, line, rule and the first 4 characters.
 - **Formatting: auto-fix.** Run the language formatter on changed files only, then show what it changed. Do not commit the fixes without saying so.
 - **Everything else: report.** List findings by severity and let the user decide. Do not block.
 - Never weaken a check, skip a hook, or use `--no-verify` to get a PR through.
@@ -36,9 +36,20 @@ If neither standards file exists, say so once in the report and offer to create 
 
 Run independent commands together. Prefer real tools over guessing; if a tool is missing, fall back as noted and say which fallback was used.
 
-### 1. Secrets (blocking)
-- Use `gitleaks detect` (or `gitleaks git` over `<base>..HEAD`) if installed; otherwise regex-scan changed lines and new commits for: passwords in assignments or connection strings (`password=`, `pwd=`, `User ID=...;Password=`), API keys and tokens (AWS `AKIA`, GitHub `ghp_`/`github_pat_`, Slack `xox`, Stripe `sk_live_`, OpenAI/Anthropic `sk-`), private keys (`-----BEGIN ... PRIVATE KEY-----`), JWTs, `.pfx`/`.pem`/`.key` files.
-- Flag committed `appsettings.*.json`, `.env`, `secrets.json`, `local.settings.json` that hold real values. Placeholders like `<your-key>` or `changeme` in example files are fine.
+### 1. Secrets (blocking, gitleaks)
+Use [gitleaks](https://github.com/gitleaks/gitleaks) for this check; do not hand-roll secret detection when it is available.
+
+1. **Check it is installed:** `gitleaks version`.
+2. **If missing, ask before installing.** Never install software without the user's yes. Offer the command for their system: macOS `brew install gitleaks`, Windows `winget install gitleaks`, Linux a release binary from the gitleaks releases page, or any OS with Docker `docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo`. If the user declines, use the fallback below.
+3. **Scan, with secrets redacted in all output:**
+   - Branch commits: `gitleaks git --redact --log-opts="<base>..HEAD" -f json -r <tmp>/gitleaks-commits.json .`
+   - Uncommitted changes: `git diff HEAD | gitleaks stdin --redact -f json -r <tmp>/gitleaks-diff.json`
+   - Untracked files: `gitleaks dir --redact -f json -r <tmp>/gitleaks-untracked.json <each untracked file>`
+   Exit code 0 means no findings; 1 means findings (or an error, so read the report). Delete the report files when done.
+4. **Report every finding** with file, line, rule ID, commit (if any) and the first 4 characters. Do not drop findings because they look like test values or placeholders; the user decides.
+5. **Also flag** committed `.env`, `appsettings.*.json`, `secrets.json`, `local.settings.json`, `.pfx`/`.pem`/`.key` files even if gitleaks found nothing in them, and let the user decide.
+
+**Fallback (only if gitleaks is unavailable or declined):** regex-scan changed lines and new commits for `password=`/`pwd=` and connection-string passwords, `AKIA`, `ghp_`/`github_pat_`, `xox`, `sk_live_`, `sk-`, `-----BEGIN ... PRIVATE KEY-----`, and JWTs. Say in the report that the fallback was used and is much less thorough than gitleaks.
 
 ### 2. Formatting (auto-fix)
 - C#/.NET: `dotnet format --include <changed files>`, then `dotnet format --verify-no-changes` to confirm.
@@ -84,10 +95,10 @@ Keep it short and scannable:
 
 ```
 PR compliance: <repo> <branch> -> <base>
-Result: BLOCKED (secrets) | READY | READY WITH WARNINGS
+Result: BLOCKED (secrets awaiting your decision) | READY | READY WITH WARNINGS
 
 Blocking
-- [secret] path:line  AWS key AKIA...  (in commit abc123: rotate it)
+- [secret] path:line  aws-access-token AKIA...  (in commit abc123: remove / rotate / keep?)
 
 Auto-fixed
 - Formatting: 4 files reformatted (dotnet format)
