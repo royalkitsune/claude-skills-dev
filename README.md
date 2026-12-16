@@ -27,7 +27,7 @@ claude plugin install dev@claude-skills-dev
 To pin a release (recommended: releases are immutable, so a pinned version can never change under you):
 
 ```
-/plugin marketplace add royalkitsune/claude-skills-dev#v1.0.1
+/plugin marketplace add royalkitsune/claude-skills-dev#v1.0.2
 ```
 
 Then run a skill by name, for example `/dev:pr-compliance-check`, or just describe the task and Claude will pick it up.
