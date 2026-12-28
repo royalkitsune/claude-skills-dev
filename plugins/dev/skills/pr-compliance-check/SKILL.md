@@ -44,7 +44,7 @@ Use [gitleaks](https://github.com/gitleaks/gitleaks) for this check; do not hand
 3. **Scan, with secrets redacted in all output:**
    - Branch commits: `gitleaks git --redact --log-opts="<base>..HEAD" -f json -r <tmp>/gitleaks-commits.json .`
    - Uncommitted changes: `git diff HEAD | gitleaks stdin --redact -f json -r <tmp>/gitleaks-diff.json`
-   - Untracked files: `gitleaks dir --redact -f json -r <tmp>/gitleaks-untracked.json <each untracked file>`
+   - Untracked files: run `gitleaks dir --redact -f json -r <tmp>/gitleaks-untracked-<n>.json <file>` once for each untracked file, with a new `<n>` each time so that no report overwrites another.
    Exit code 0 means no findings; 1 means findings (or an error, so read the report). Delete the report files when done.
 4. **Report every finding** with file, line, rule ID, commit (if any) and the first 4 characters. Do not drop findings because they look like test values or placeholders; the user decides.
 5. **Also flag** committed `.env`, `appsettings.*.json`, `secrets.json`, `local.settings.json`, `.pfx`/`.pem`/`.key` files even if gitleaks found nothing in them, and let the user decide.
